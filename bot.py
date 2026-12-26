@@ -3,7 +3,7 @@ Milliy sertifikatga tayyorgarlik boti (Matematika, Fizika, Ona tili)
 
 O'rnatish:  pip install aiogram
 Ishga tushirish:
-    Linux/Mac:  export BOT_TOKEN="9020928344:AAFPOhUYVtDbuAaZOCNZxkXTLDycghhouGo"  &&  python bot.py
+    Linux/Mac:  export BOT_TOKEN="token"  &&  python bot.py
     Windows:    set BOT_TOKEN=token       &&  python bot.py
 
 O'z savollaringiz: bot.py yoniga savollar.csv qo'ying (UTF-8):
@@ -29,6 +29,7 @@ from itertools import product
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
+from aiohttp import web
 from aiogram.client.default import DefaultBotProperties
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
@@ -518,6 +519,21 @@ async def top(call: CallbackQuery):
     await call.message.answer(text, reply_markup=menu(call.from_user.id))
 
 
+async def health_server():
+    """Render Web Service ochiq port talab qiladi; PORT bo'lmasa ishga tushmaydi."""
+    port = os.getenv("PORT")
+    if not port:
+        return
+    async def healthz(request):
+        return web.Response(text="ok")
+
+    app = web.Application()
+    app.router.add_get("/", healthz)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", int(port)).start()
+
+
 async def main():
     token = os.getenv("BOT_TOKEN")
     if not token:
@@ -525,6 +541,7 @@ async def main():
     logging.basicConfig(level=logging.INFO)
     for s, bank in BANKS.items():
         logging.info("%s: %d ta savol", s, len(bank))
+    await health_server()
     await dp.start_polling(Bot(token, default=DefaultBotProperties(parse_mode="HTML")))
 
 
